@@ -95,7 +95,7 @@ node $RUNNER init --file pkg/src/server.ts --file pkg/src/cli.ts \
   --test "cd pkg && pnpm exec vitest run" [--valid "cd pkg && pnpm exec tsc --noEmit"] \
   [--lock-file /tmp/heavy.lock] [--test-timeout 120]
 
-# 2. In parts. Each call stops after its time budget (default 420 seconds) and prints where to continue.
+# 2. In parts. Each call stops after its time budget (default 120 seconds) and prints where to continue.
 node $RUNNER run --mutants .superpowers/break-test/mutants.json [--from 40]
 
 # 3. At any time, and at the end. Exit code 3 means that a protected file differs.
@@ -112,7 +112,7 @@ node $RUNNER report
 - **A run that is stopped leaves no mutation.** The runner restores the file when it gets a signal. If the process is killed, the next `run` or `verify` restores the file first and says so.
 - **One run in a tree.** A second `run` in the same tree stops with exit code 4.
 - **A shared lock for the tests.** With `--lock-file`, each run of the tests and of the validity check takes that lock with `flock`, for that run only. Use it when the repository limits heavy commands. If the wait for the lock ends, the runner restores the file and stops with exit code 4: report it with the output of `lslocks`, and do not try again.
-- **Results survive.** Each result is one line in `results.jsonl`, written when its mutation is complete. A later `run` skips a mutation that has a result. Use `--redo`, or `--only <ID>`, to run one again.
+- **Results survive.** Each result is one line in `results.jsonl`, written when its mutation is complete. The full output of the tests for each mutation that was killed or timed out is in `output/<ID>.log` in the same folder: read it for the names of the tests that fail. A later `run` skips a mutation that has a result. Use `--redo`, or `--only <ID>`, to run one again.
 
 **Why not `git checkout`.** `git checkout -- <path>` writes the index, so it takes the lock file `index.lock` of the working tree. A different git process in the same tree takes the same lock for a moment: `git status` does, and an agent, a tool of the editor, or a reviewer runs it at any time. The restore then fails with "Unable to create index.lock: File exists", and the mutation stays in the file. In a test with two loops of `git status`, 94 of 400 restores failed. The runner reads and writes only the object database, and it sets `GIT_OPTIONAL_LOCKS=0`, so it takes no index lock. In the same test, 0 of 400 restores failed.
 
@@ -120,7 +120,7 @@ node $RUNNER report
 
 **Rules:**
 
-- A call must end before the time limit of your shell tool. The default budget of 420 seconds is for a limit of 10 minutes. Call `run` again with the `--from` value that it prints.
+- A call must end before your shell tool moves it to the background or stops it. Some tools move a call to the background after about 3 minutes, so the default budget is 120 seconds. Give `--budget-seconds` for a different limit. Call `run` again with the `--from` value that it prints. A call starts a mutation only when the time that is left is more than `--test-timeout`, so set `--test-timeout` well below the budget. If a call is moved to the background, do not start a second run: wait until it ends, then run `verify`.
 - If you change a protected file on purpose (a correction of a real defect), run `init` again. The results of the earlier mutations stay valid only for the files that did not change.
 - The record of each mutation and its output is the input of the inventory. Keep it until the report is written.
 

@@ -87,7 +87,11 @@ const describe = (wt, index) => {
   }
 
   const ahead = Number(git(['rev-list', '--count', `${defaultBranch}..${head}`]) ?? 0)
-  const upstream = branch ? git(['rev-parse', '--abbrev-ref', `${branch}@{upstream}`]) : null
+  // Falls back to origin/<branch> when the branch has no usable upstream setting.
+  const upstream = branch
+    ? (git(['rev-parse', '--abbrev-ref', `${branch}@{upstream}`]) ??
+      (git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]) ? `origin/${branch}` : null))
+    : null
   const unpushed = upstream ? Number(git(['rev-list', '--count', `${upstream}..${head}`]) ?? 0) : null
   const pr = ahead > 0 ? pullRequest(branch) : null
 
@@ -132,7 +136,7 @@ if (asJson) {
     r.branch ?? '(detached)',
     r.lastModified,
     String(r.uncommittedFiles),
-    r.unpushedCommits === null ? 'no upstream' : String(r.unpushedCommits),
+    r.unpushedCommits === null ? 'not pushed' : String(r.unpushedCommits),
     r.pullRequest ?? '-',
     r.verdict,
   ])
