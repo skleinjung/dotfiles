@@ -168,7 +168,7 @@ if [ -d /creds ]; then
 fi
 
 # activate NVM
-export NVM_DIR="$HOME/.nvm"
+export NVM_DIR="/usr/local/share/nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
@@ -198,3 +198,6 @@ fi
 # setup shadowing path
 export PATH=${HOME}/bin/${HOSTNAME}:${HOME}/bin:${PATH}
 
+
+# Node 26 rejects --experimental-transform-types (set in /etc/environment)
+export NODE_OPTIONS="${NODE_OPTIONS//--experimental-transform-types/}"
